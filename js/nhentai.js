@@ -2,7 +2,7 @@
 // Image paths from the API are relative ("galleries/{media_id}/1t.webp"); the generic
 // hosts t.nhentai.net (thumbnails) and i.nhentai.net (full pages) serve them.
 
-export const BASE_QUERY = 'language:japanese -tag:yaoi -tag:"males only" -tag:"sole male"';
+export const BASE_QUERY = 'language:japanese -tag:yaoi -tag:"males only" -tag:"sole male" -tag:torture';
 
 /** The fixed filter plus an optional user query (ANDed by nhentai's search syntax). */
 export function buildSearchQuery(q = '') {

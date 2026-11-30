@@ -5,7 +5,7 @@
 // Runs in GitHub Actions (see .github/workflows/nhentai-embed.yml), or locally with Node 20+.
 //
 // nhentai is read through the app's Cloudflare Worker (API_BASE env or ../../config.js), which applies
-// the fixed filter (language:japanese, -yaoi, -"males only", -"sole male") and optionally an API key.
+// the fixed filter (language:japanese, -yaoi, -"males only", -"sole male", -torture) and optionally an API key.
 // API calls are throttled (SEARCH_DELAY_MS / DETAIL_DELAY_MS) to stay under nhentai's rate limits.
 //
 // Output (OUT_DIR, default ./data):

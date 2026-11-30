@@ -88,7 +88,7 @@ check('Mills ratio large-negative ≈ -z', near(millsRatio(-20), 20.0499, 1e-2),
 }
 
 // --- nhentai helpers ---
-check('BASE_QUERY has language + 3 exclusions', BASE_QUERY === 'language:japanese -tag:yaoi -tag:"males only" -tag:"sole male"');
+check('BASE_QUERY has language + 4 exclusions', BASE_QUERY === 'language:japanese -tag:yaoi -tag:"males only" -tag:"sole male" -tag:torture');
 check('buildSearchQuery appends user query', buildSearchQuery('  male ') === `${BASE_QUERY} male` && buildSearchQuery('  ') === BASE_QUERY);
 check('POP_PERIODS cover the 4 popular sorts', POP_PERIODS.map(p => p.sort).join() === 'popular-today,popular-week,popular-month,popular');
 check('thumbUrl / imageUrl absolutise paths', thumbUrl('galleries/1/thumb.webp') === 'https://t.nhentai.net/galleries/1/thumb.webp' && imageUrl('galleries/1/1.webp') === 'https://i.nhentai.net/galleries/1/1.webp');
