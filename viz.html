@@ -46,6 +46,22 @@
   <p class="placeholder">表紙をクリックすると、その漫画のページサムネイルと、512次元の embedding 空間で近い漫画（コサイン類似度）を表示します。<br><br>マップ上のタグ名をクリックすると、そのタグらしさが高い漫画の一覧を表示します（もう一度クリックか Esc で選択解除）。<br><br>ホイールで拡大・ドラッグで移動。Esc か何もない所のクリックで選択解除。</p>
 </aside>
 
+<div id="reader" class="reader" hidden>
+  <div class="reader-pages">
+    <img id="reader-left" alt="" draggable="false">
+    <img id="reader-right" alt="" draggable="false">
+  </div>
+  <div class="reader-bar">
+    <span id="reader-title"></span>
+    <span id="reader-num"></span>
+    <span class="reader-btns">
+      <button id="reader-prev" type="button">‹ 前へ</button>
+      <button id="reader-close" type="button">閉じる (Esc)</button>
+      <button id="reader-next" type="button">次へ ›</button>
+    </span>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script type="module" src="js/viz.js"></script>
 </body>

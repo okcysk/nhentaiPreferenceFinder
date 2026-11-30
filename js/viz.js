@@ -6,7 +6,7 @@ import { TSNE } from './tsne.js';
 import { computeRound } from './engine.js';
 import { popularityScores, POP_LABELS } from './popularity.js';
 import { galleryFor } from './scraper.js';
-import { thumbUrl, sampleIndices } from './nhentai.js';
+import { thumbUrl, imageUrl, sampleIndices } from './nhentai.js';
 import { loadPrecomputed, dequantize } from './precomputed.js';
 import { Embedder } from './embed.js';
 import { DEFAULT_TAGS, DEFAULT_TAGS_VERSION, mergeNewDefaults, scoreTags, scoreText } from './tags.js';
@@ -529,7 +529,7 @@ function renderPanel() {
   const fmt = (m, s) => m === null ? 'μ —（未学習）' : `μ ${m.toFixed(2)} ± ${s.toFixed(2)}`;
   ui.panel.innerHTML = `
     <div class="panel-head">${tagList ? '<button type="button" class="ghost back-list"></button>' : ''}<button type="button" class="ghost deselect" title="選択解除 (Esc)">選択解除 ×</button></div>
-    <div class="sel"><img alt=""><div class="t"></div><div class="s"></div><div class="tag-chips"></div><a target="_blank" rel="noopener">Open ↗</a></div>
+    <div class="sel"><img alt=""><div class="t"></div><div class="s"></div><div class="tag-chips"></div><span class="sel-actions"><button type="button" class="ghost read-btn">読書</button><a target="_blank" rel="noopener">Open ↗</a></span></div>
     <h3 style="margin-top:14px">ページサムネイル</h3>
     <div class="pages"></div>
     <h3 style="margin-top:14px">512次元空間の近傍 Top 12（コサイン類似度）</h3>
@@ -540,6 +540,7 @@ function renderPanel() {
   const popText = it.video?.pop ? ` · 人気 ${POP_LABELS[it.video.pop.period] || it.video.pop.period} ${it.video.pop.rank}位` : it.popScore !== null ? ` · 人気推定 ${Math.round(it.popScore * 100)}%` : '';
   ui.panel.querySelector('.sel .s').textContent = `${fmt(it.mu, it.sigma)} · ${it.shown ? '表示済み' : '未表示'}${popText}`;
   ui.panel.querySelector('.sel a').href = it.video?.pageUrl ?? '#';
+  ui.panel.querySelector('.read-btn').addEventListener('click', () => openReader(it));
   ui.panel.querySelector('.deselect').addEventListener('click', clearSelection);
   const back = ui.panel.querySelector('.back-list');
   if (back) { back.textContent = `← ${tagList.name} の一覧`; back.addEventListener('click', () => showTagList(tagList.key)); }
@@ -612,7 +613,75 @@ canvas.addEventListener('wheel', e => {
   draw();
 }, { passive: false });
 
+// ---------- fullscreen reader: 2 pages per spread (RTL manga: right = earlier page) ----------
+const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), close: $('reader-close'), video: null };
+let readerPos = 0;
+
+async function openReader(it) {
+  const v = it.video;
+  if (!v) return;
+  if (!v.pages?.length) {
+    try {
+      const gallery = await galleryFor(v);
+      if (gallery?.pages?.length) {
+        v.pages = gallery.pages;
+        v.numPages = gallery.numPages ?? gallery.pages.length;
+        db.put('videos', v).catch(() => {});
+      }
+    } catch { /* status below */ }
+  }
+  if (!v.pages?.length) { ui.status.textContent = 'ページ情報を取得できませんでした'; return; }
+  reader.video = v;
+  readerPos = 0;
+  reader.title.textContent = v.title ?? String(v.id);
+  reader.el.hidden = false;
+  renderReader();
+}
+
+function renderReader() {
+  const v = reader.video;
+  if (!v?.pages?.length) return;
+  const pages = v.pages, n = pages.length;
+  readerPos = Math.max(0, Math.min(n - 1, readerPos));
+  const hasLeft = readerPos + 1 < n;
+  reader.right.hidden = false;
+  reader.right.src = imageUrl(pages[readerPos].path);
+  if (hasLeft) { reader.left.hidden = false; reader.left.src = imageUrl(pages[readerPos + 1].path); }
+  else reader.left.hidden = true;
+  reader.num.textContent = `${readerPos + 1}–${Math.min(hasLeft ? readerPos + 2 : readerPos + 1, n)} / ${n}`;
+  reader.prev.disabled = readerPos === 0;
+  reader.next.disabled = !hasLeft;
+  for (const d of [2, 3, -2]) {
+    const q = pages[readerPos + d];
+    if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
+  }
+}
+
+function turnReader(delta) {
+  const v = reader.video;
+  if (!v?.pages?.length) return;
+  const n = v.pages.length;
+  const next = Math.max(0, Math.min(n - 1, readerPos + delta * 2));
+  if (next === readerPos) return;
+  readerPos = next;
+  renderReader();
+}
+
+function closeReader() { reader.el.hidden = true; reader.video = null; }
+
+reader.prev.addEventListener('click', () => turnReader(-1));
+reader.next.addEventListener('click', () => turnReader(1));
+reader.close.addEventListener('click', closeReader);
+
 addEventListener('keydown', e => {
+  if (!reader.el.hidden) {
+    if (e.key === 'Escape') closeReader();
+    else if (e.key === 'ArrowLeft') turnReader(-1);
+    else if (e.key === 'ArrowRight') turnReader(1);
+    else return;
+    e.preventDefault();
+    return;
+  }
   if (e.key !== 'Escape') return;
   if (!ui.tagEditor.hidden) { ui.tagEditor.hidden = true; return; }
   if (e.target instanceof HTMLInputElement) return;

@@ -60,3 +60,5 @@
 .tag-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 @media(max-width:1100px){.setup #text-query{width:140px}}
 @media(max-width:700px){.tag-row{grid-template-columns:1fr 32px}.tag-row .tp,.tag-row .tg{grid-column:1/2}.tag-head{display:none}}
+.panel .sel .sel-actions{display:inline-flex;align-items:center;gap:10px;margin-top:6px}
+.panel .sel .read-btn{padding:3px 10px;font-size:12px}
