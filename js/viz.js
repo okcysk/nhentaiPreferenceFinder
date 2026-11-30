@@ -614,12 +614,13 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 
 // ---------- fullscreen reader: 2 pages per spread (RTL manga: right = earlier page) ----------
-const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), close: $('reader-close'), video: null };
+// Reaching the last page continues to the next-nearest manga (selected.nn order).
+const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), close: $('reader-close'), video: null, queue: [], qi: 0 };
 let readerPos = 0;
 
-async function openReader(it) {
+async function showReaderItem(it, pos) {
   const v = it.video;
-  if (!v) return;
+  if (!v) return false;
   if (!v.pages?.length) {
     try {
       const gallery = await galleryFor(v);
@@ -630,12 +631,26 @@ async function openReader(it) {
       }
     } catch { /* status below */ }
   }
-  if (!v.pages?.length) { ui.status.textContent = 'ページ情報を取得できませんでした'; return; }
+  if (!v.pages?.length) return false;
   reader.video = v;
-  readerPos = 0;
+  readerPos = pos === 'last' ? Math.max(0, v.pages.length - 2) : Math.max(0, Math.min(v.pages.length - 1, pos));
   reader.title.textContent = v.title ?? String(v.id);
   reader.el.hidden = false;
   renderReader();
+  return true;
+}
+
+async function openReader(it) {
+  // Queue: this manga, then its nearest neighbours (most similar first).
+  reader.queue = [it, ...(selected?.it === it ? selected.nn.map(n => n.it) : [])].filter(o => o.video);
+  reader.qi = 0;
+  if (!await showReaderItem(it, 0)) ui.status.textContent = 'ページ情報を取得できませんでした';
+}
+
+async function stepReaderQueue(delta) {
+  for (let qi = reader.qi + delta; qi >= 0 && qi < reader.queue.length; qi += delta) {
+    if (await showReaderItem(reader.queue[qi], delta > 0 ? 0 : 'last')) { reader.qi = qi; return; }
+  }
 }
 
 function renderReader() {
@@ -649,8 +664,8 @@ function renderReader() {
   if (hasLeft) { reader.left.hidden = false; reader.left.src = imageUrl(pages[readerPos + 1].path); }
   else reader.left.hidden = true;
   reader.num.textContent = `${readerPos + 1}–${Math.min(hasLeft ? readerPos + 2 : readerPos + 1, n)} / ${n}`;
-  reader.prev.disabled = readerPos === 0;
-  reader.next.disabled = !hasLeft;
+  reader.prev.disabled = readerPos === 0 && reader.qi === 0;
+  reader.next.disabled = readerPos + 2 > n - 1 && reader.qi + 1 >= reader.queue.length;
   for (const d of [2, 3, -2]) {
     const q = pages[readerPos + d];
     if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
@@ -661,13 +676,16 @@ function turnReader(delta) {
   const v = reader.video;
   if (!v?.pages?.length) return;
   const n = v.pages.length;
-  const next = Math.max(0, Math.min(n - 1, readerPos + delta * 2));
-  if (next === readerPos) return;
-  readerPos = next;
-  renderReader();
+  if (delta > 0) {
+    if (readerPos + 2 <= n - 1) { readerPos = Math.min(n - 1, readerPos + 2); renderReader(); }
+    else stepReaderQueue(1);
+  } else {
+    if (readerPos > 0) { readerPos = Math.max(0, readerPos - 2); renderReader(); }
+    else stepReaderQueue(-1);
+  }
 }
 
-function closeReader() { reader.el.hidden = true; reader.video = null; }
+function closeReader() { reader.el.hidden = true; reader.video = null; reader.queue = []; reader.qi = 0; }
 
 reader.prev.addEventListener('click', () => turnReader(-1));
 reader.next.addEventListener('click', () => turnReader(1));
