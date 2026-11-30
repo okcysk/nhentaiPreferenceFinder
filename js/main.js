@@ -504,6 +504,11 @@ function renderPage(cell, v) {
   const img = cell.querySelector('.page-view');
   img.onerror = () => { /* keep the previous page rather than blanking the cell */ };
   img.src = imageUrl(p.path);
+  // Warm the HTTP cache for neighbouring pages so turning feels instant.
+  for (const d of [-1, 1, 2]) {
+    const q = pages[pos + d];
+    if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
+  }
 }
 
 /** Turn one gallery's page (or all four with `all`). */
