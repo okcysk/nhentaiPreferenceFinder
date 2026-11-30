@@ -666,7 +666,8 @@ function renderReader() {
   reader.num.textContent = `${readerPos + 1}–${Math.min(hasLeft ? readerPos + 2 : readerPos + 1, n)} / ${n}`;
   reader.prev.disabled = readerPos === 0 && reader.qi === 0;
   reader.next.disabled = readerPos + 2 > n - 1 && reader.qi + 1 >= reader.queue.length;
-  for (const d of [2, 3, -2]) {
+  // Preload the next two spreads and the previous spread.
+  for (const d of [-2, -1, 2, 3, 4, 5]) {
     const q = pages[readerPos + d];
     if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
   }
