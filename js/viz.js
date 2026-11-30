@@ -620,8 +620,9 @@ canvas.addEventListener('wheel', e => {
 
 // ---------- fullscreen reader: 2 pages per spread (RTL manga: right = earlier page) ----------
 // Reaching the last page continues to the next-nearest manga (selected.nn order).
-const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), bookPrev: $('reader-book-prev'), bookNext: $('reader-book-next'), close: $('reader-close'), video: null, queue: [], qi: 0 };
+const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), quality: $('reader-quality'), prev: $('reader-prev'), next: $('reader-next'), bookPrev: $('reader-book-prev'), bookNext: $('reader-book-next'), close: $('reader-close'), video: null, queue: [], qi: 0 };
 let readerPos = 0;
+const readerImg = p => reader.quality.value === 'full' || !p.thumbnail ? imageUrl(p.path) : thumbUrl(p.thumbnail);
 
 async function showReaderItem(it, pos) {
   const v = it.video;
@@ -665,18 +666,18 @@ function renderReader() {
   readerPos = Math.max(0, Math.min(n - 1, readerPos));
   const hasLeft = readerPos + 1 < n;
   reader.right.hidden = false;
-  reader.right.src = imageUrl(pages[readerPos].path);
-  if (hasLeft) { reader.left.hidden = false; reader.left.src = imageUrl(pages[readerPos + 1].path); }
+  reader.right.src = readerImg(pages[readerPos]);
+  if (hasLeft) { reader.left.hidden = false; reader.left.src = readerImg(pages[readerPos + 1]); }
   else reader.left.hidden = true;
   reader.num.textContent = `${readerPos + 1}–${Math.min(hasLeft ? readerPos + 2 : readerPos + 1, n)} / ${n}`;
   reader.prev.disabled = readerPos === 0 && reader.qi === 0;
   reader.next.disabled = readerPos + 2 > n - 1 && reader.qi + 1 >= reader.queue.length;
   reader.bookPrev.disabled = reader.qi === 0;
   reader.bookNext.disabled = reader.qi + 1 >= reader.queue.length;
-  // Preload the next two spreads and the previous spread.
+  // Preload the next two spreads and the previous spread (same quality as on screen).
   for (const d of [-2, -1, 2, 3, 4, 5]) {
     const q = pages[readerPos + d];
-    if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
+    if (q) { const pre = new Image(); pre.src = readerImg(q); }
   }
 }
 
@@ -699,6 +700,7 @@ reader.prev.addEventListener('click', () => turnReader(-1));
 reader.next.addEventListener('click', () => turnReader(1));
 reader.bookPrev.addEventListener('click', () => stepReaderQueue(-1));
 reader.bookNext.addEventListener('click', () => stepReaderQueue(1));
+reader.quality.addEventListener('change', renderReader);
 reader.close.addEventListener('click', closeReader);
 
 addEventListener('keydown', e => {
