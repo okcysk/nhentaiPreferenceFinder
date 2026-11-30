@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- nhentai.net sends no CORS headers; images are plain <img> (no-referrer keeps requests clean). -->
+<meta name="referrer" content="no-referrer">
+<title>Preference Finder</title>
+<meta name="description" content="4冊の漫画に順位を付けるだけで、Pairwise GP 選好学習が一番好きな作品を探します。">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="gppl.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="mark">★</span><div>Preference Finder<small id="app-version" title="Pairwise GPPL">v0.9.22</small></div></div>
+  <div class="setup">
+    <input id="query" type="search" placeholder="検索語（空なら新着）">
+    <select id="target" title="候補プールの本数">
+      <option value="100">100本</option>
+      <option value="300" selected>300本</option>
+      <option value="500">500本</option>
+    </select>
+    <select id="embed-mode" title="embedding の作り方。ページ系はサムネイルを複数枚埋め込むため時間がかかります（全ページは特に重い。GitHub Actions の事前計算が主です）">
+      <option value="cover" selected>表紙サムネ</option>
+      <option value="pages">ページサムネ8枚</option>
+      <option value="all">全ページサムネ（重い）</option>
+    </select>
+    <select id="clip-device" title="埋め込みモデルの実行方式。変更するとページを再読み込みします">
+      <option value="wasm" selected>計算: WASM（CLIP 約90MB）</option>
+      <option value="webgpu">計算: WebGPU（CLIP 約350MB・速い）</option>
+    </select>
+    <select id="pop-weight" title="nhentai の人気ランキングを事前情報（GP の事前平均）として使う強さ。比較が増えるとあなたの回答が優先されます">
+      <option value="off">人気: 使わない</option>
+      <option value="low">人気: 弱</option>
+      <option value="mid" selected>人気: 中</option>
+      <option value="high">人気: 強</option>
+    </select>
+    <select id="kernel" title="GP のカーネル（好みの形の仮定）。RBF = 好みの山がいくつあってもよい／線形 = 好みの方向が1つ／2次 = 楕円の山が1つ。比較履歴は共通">
+      <option value="rbf" selected>カーネル: RBF</option>
+      <option value="linear">カーネル: 線形</option>
+      <option value="quad">カーネル: 2次</option>
+    </select>
+    <button id="start" class="primary">プール取得</button>
+  </div>
+  <div class="status">
+    <span id="status">準備中…</span>
+    <div class="meter"><div id="meter-fill"></div></div>
+  </div>
+  <div class="session">
+    <span id="round">ラウンド 0</span>
+    <img id="best-thumb" alt="" hidden>
+    <button id="show-results">結果</button>
+    <a class="btnlink" href="viz.html" title="embedding を2次元マップで確認">マップ</a>
+    <button id="reset" class="ghost">リセット</button>
+  </div>
+</header>
+
+<div id="notice" class="notice" hidden><span></span><button type="button" class="ghost" aria-label="閉じる">×</button></div>
+
+<main id="grid" class="grid" hidden></main>
+
+<footer class="actions" id="actions" hidden>
+  <span class="hint">好きな順にクリック（数字キー 1〜4 でも可）・Q で評価しない・Z/X・←/→ でページ送り・W/A/S/D・Tab でフォーカス移動・<kbd>?</kbd> でショートカット一覧</span>
+  <button id="help-button" class="ghost" title="ショートカット一覧 (?)">?</button>
+  <button id="undo" class="ghost">戻す</button>
+  <button id="skip" class="ghost">全部微妙（スキップ）</button>
+  <button id="submit" class="primary" disabled>送信 (Enter)</button>
+</footer>
+
+<section id="empty" class="empty">
+  <h1>一番好きな漫画を探す</h1>
+  <p>上の「プール取得」で候補を集め、表紙やページサムネイルを CLIP で埋め込みます（初回はモデル約90MBをダウンロード）。<br>12冊以上の埋め込みが済むとラウンドを始められます。</p>
+</section>
+
+<section id="results" class="results" hidden>
+  <div class="results-inner">
+    <div class="results-head">
+      <h2 id="results-title">あなたのお気に入り Top 10</h2>
+      <button id="close-results" class="ghost">続ける</button>
+    </div>
+    <ol id="results-list"></ol>
+  </div>
+</section>
+
+<section id="help" class="results" hidden>
+  <div class="results-inner help-inner">
+    <div class="results-head"><h2>ショートカット</h2><button class="ghost close">閉じる (Esc)</button></div>
+    <p class="help-note">ページ送りはフォーカス中のセル（緑の枠・番号が緑）に効きます。フォーカスは W/A/S/D・Tab・クリックで移動します。</p>
+    <div class="help-cols">
+      <dl>
+        <dt>順位付け</dt><dd></dd>
+        <dt><kbd>1</kbd>〜<kbd>4</kbd></dt><dd>そのセルに次の順位を付ける / 外す</dd>
+        <dt><kbd>Enter</kbd></dt><dd>送信</dd>
+        <dt><kbd>Backspace</kbd></dt><dd>1つ戻す</dd>
+        <dt><kbd>Q</kbd></dt><dd>フォーカス中の漫画を評価しない / 戻す（読めない時など。以後は出てこない）</dd>
+        <dt>全体</dt><dd></dd>
+        <dt><kbd>Shift</kbd>+ページキー</dt><dd>右のページ送りをすべて4冊まとめて実行（例 <kbd>Shift</kbd>+<kbd>X</kbd> 全部 次のページ）</dd>
+      </dl>
+      <dl>
+        <dt>フォーカス</dt><dd></dd>
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>上 / 左 / 下 / 右のセルへ</dd>
+        <dt><kbd>Tab</kbd></dt><dd>次のセルへ（<kbd>Shift</kbd>+<kbd>Tab</kbd> で前へ）</dd>
+        <dt>ページ送り（フォーカス中のセル）</dt><dd></dd>
+        <dt><kbd>Z</kbd> / <kbd>X</kbd></dt><dd>前のページ / 次のページ</dd>
+        <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>前のページ / 次のページ</dd>
+        <dt>セル下部の ‹ ›</dt><dd>クリックでもページを送れます</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

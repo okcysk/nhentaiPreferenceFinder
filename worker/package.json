@@ -1,0 +1,8 @@
+{
+  "name": "nhentai-gppl-worker",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.151.3"
+  }
+}

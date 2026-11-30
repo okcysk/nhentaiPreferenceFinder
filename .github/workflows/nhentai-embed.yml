@@ -1,0 +1,90 @@
+# Precompute CLIP embeddings (cover / page-sample / all-pages) for nhentaiGPPLWeb (tools/nhentai-batch/embed.mjs).
+# The result goes to the orphan branch `nhentai-data` (force-pushed, no history), and the site reads
+#   https://raw.githubusercontent.com/<owner>/<repo>/nhentai-data/nhentai.json
+# so the browser only computes what the batch has not covered yet.
+name: nhentai embeddings
+
+on:
+  schedule:
+    - cron: "0 18 * * *"          # daily, 03:00 JST
+  workflow_dispatch:
+    inputs:
+      new_pages:
+        description: "new-arrival search pages to read"
+        default: "8"
+      max_new:
+        description: "max galleries this run"
+        default: "800"
+  push:
+    branches: [main]
+    paths:
+      - "tools/nhentai-batch/**"
+      - ".github/workflows/nhentai-embed.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nhentai-embed
+  cancel-in-progress: false
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      OUT_DIR: ${{ github.workspace }}/data
+      HF_CACHE_DIR: ${{ github.workspace }}/.hf-cache
+      API_BASE: ${{ vars.NHENTAI_API_BASE }}
+      NEW_PAGES: ${{ github.event.inputs.new_pages || '8' }}
+      MAX_NEW: ${{ github.event.inputs.max_new || '800' }}
+      TIME_BUDGET_MIN: "300"
+      SEARCH_DELAY_MS: ${{ vars.NHENTAI_SEARCH_DELAY_MS || '6000' }}
+      DETAIL_DELAY_MS: ${{ vars.NHENTAI_DETAIL_DELAY_MS || '3400' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Previous results
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin nhentai-data; then
+            git show FETCH_HEAD:nhentai.json > data/nhentai.json || true
+          fi
+          ls -la data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Model cache
+        uses: actions/cache@v4
+        with:
+          path: .hf-cache
+          key: clip-vit-base-patch32-q8
+
+      - name: Install
+        working-directory: tools/nhentai-batch
+        run: |
+          for i in 1 2 3; do
+            npm install --no-audit --no-fund --ignore-scripts && exit 0
+            echo "npm install failed (attempt $i), retrying"; sleep 20
+          done
+          exit 1
+
+      - name: Embed
+        working-directory: tools/nhentai-batch
+        run: node embed.mjs
+
+      - name: Publish to nhentai-data
+        if: always()
+        working-directory: data
+        run: |
+          # only after an Embed run that wrote its status (otherwise keep what is published)
+          test -f nhentai.json && test -f nhentai-status.json || exit 0
+          git init -q -b nhentai-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nhentai.json nhentai-status.json
+          git commit -q -m "nhentai CLIP embeddings $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" nhentai-data
+          cat nhentai-status.json

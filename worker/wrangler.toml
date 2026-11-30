@@ -1,0 +1,7 @@
+name = "nhentai-gppl"
+main = "src/index.js"
+compatibility_date = "2026-10-21"
+
+# Run in the Cloudflare data center closest to AWS Tokyo, wherever the request comes from.
+[placement]
+region = "aws:ap-northeast-1"

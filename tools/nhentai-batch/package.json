@@ -1,0 +1,12 @@
+{
+  "name": "nhentai-gppl-batch",
+  "private": true,
+  "type": "module",
+  "description": "Precompute CLIP embeddings (cover / page-sample / all-pages) for nhentaiGPPLWeb (run by GitHub Actions)",
+  "scripts": {
+    "embed": "node embed.mjs"
+  },
+  "dependencies": {
+    "transformers3": "npm:@huggingface/transformers@3.5.1"
+  }
+}
