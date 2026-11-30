@@ -444,7 +444,7 @@ function makeCell(id, index) {
     <div class="rank" hidden></div>
     <div class="page-bar"><button class="pg prev" type="button" title="前のページ (Z / ←)">‹</button><span class="page-num"></span><button class="pg next" type="button" title="次のページ (X / →)">›</button></div>
     <div class="label"><span class="key">${index + 1}</span><span class="title"></span>${v?.pop ? '<span class="pop"></span>' : ''}
-      <button class="exclude" type="button" title="この漫画は評価しない (Q)">評価しない</button><a target="_blank" rel="noopener">Open ↗</a></div>
+      <button class="read" type="button" title="全画面で2ページずつ読む">読書</button><button class="exclude" type="button" title="この漫画は評価しない (Q)">評価しない</button><a target="_blank" rel="noopener">Open ↗</a></div>
     <div class="excluded-mark">評価しない<small>クリック / Q で戻す</small></div>`;
   cell.querySelector('.title').textContent = v?.title ?? id;
   if (v?.pop) { const b = cell.querySelector('.pop'); b.textContent = `🔥${POP_LABELS[v.pop.period] || v.pop.period} ${v.pop.rank}位`; b.title = `nhentai の人気ランキング（${POP_LABELS[v.pop.period] || v.pop.period}）で ${v.pop.rank} 位`; }
@@ -455,6 +455,7 @@ function makeCell(id, index) {
     cell.querySelector(`.pg.${cls}`).addEventListener('click', e => { e.stopPropagation(); turnPage(id, delta); });
   }
   cell.querySelector('.page-bar').addEventListener('click', e => e.stopPropagation());
+  cell.querySelector('.read').addEventListener('click', e => { e.stopPropagation(); openReader(id); });
   cell.querySelector('.exclude').addEventListener('click', e => { e.stopPropagation(); toggleExclude(id); });
   cell.addEventListener('click', () => (skipped.has(id) ? toggleExclude(id) : toggleRank(id)));
   cell.addEventListener('pointerdown', () => setActive(index));
@@ -530,6 +531,71 @@ async function turnPage(id, delta, all = false) {
     renderPage(cell, v);
   }
 }
+
+// ---------- fullscreen reader: 2 pages per spread (RTL manga: right = earlier page) ----------
+const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), close: $('reader-close'), id: null };
+let readerPos = 0;
+
+async function openReader(id) {
+  const v = videos.get(id);
+  if (!v) return;
+  if (!v.pages?.length) {
+    try {
+      const gallery = await galleryFor(v);
+      if (gallery?.pages?.length) { v.pages = gallery.pages; v.numPages = gallery.numPages ?? gallery.pages.length; db.put('videos', v).catch(() => {}); }
+    } catch { /* fall through to the error status */ }
+  }
+  if (!v.pages?.length) { setStatus('ページ情報を取得できませんでした'); return; }
+  reader.id = id;
+  readerPos = Math.max(0, Math.min(v.pages.length - 1, pagePos.get(id) || 0));
+  reader.title.textContent = v.title ?? String(id);
+  reader.el.hidden = false;
+  renderReader();
+}
+
+function renderReader() {
+  const v = videos.get(reader.id);
+  if (!v?.pages?.length) return;
+  const pages = v.pages, n = pages.length;
+  readerPos = Math.max(0, Math.min(n - 1, readerPos));
+  // Right page is the earlier one (manga reads right-to-left); the left page may not exist.
+  const hasLeft = readerPos + 1 < n;
+  reader.right.hidden = false;
+  reader.right.src = imageUrl(pages[readerPos].path);
+  if (hasLeft) { reader.left.hidden = false; reader.left.src = imageUrl(pages[readerPos + 1].path); }
+  else reader.left.hidden = true;
+  const last = hasLeft ? readerPos + 2 : readerPos + 1;
+  reader.num.textContent = `${readerPos + 1}–${Math.min(last, n)} / ${n}`;
+  reader.prev.disabled = readerPos === 0;
+  reader.next.disabled = !hasLeft;
+  for (const d of [2, 3, -2]) {
+    const q = pages[readerPos + d];
+    if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
+  }
+}
+
+function turnReader(delta) {
+  const v = videos.get(reader.id);
+  if (!v?.pages?.length) return;
+  const n = v.pages.length;
+  const next = Math.max(0, Math.min(n - 1, readerPos + delta * 2));
+  if (next === readerPos) return;
+  readerPos = next;
+  pagePos.set(reader.id, readerPos);
+  renderReader();
+  // Keep the grid cell in sync (it shows the right-hand page of the spread).
+  const cell = ui.grid.querySelector(`.cell[data-id="${reader.id}"]`);
+  if (cell) renderPage(cell, v);
+}
+
+function closeReader() {
+  reader.el.hidden = true;
+  reader.id = null;
+}
+
+reader.prev.addEventListener('click', () => turnReader(-1));
+reader.next.addEventListener('click', () => turnReader(1));
+reader.close.addEventListener('click', closeReader);
 
 /** Drop a broken gallery from the pool and fill its slot with the next-best candidate. */
 async function replaceSlot(index) {
@@ -698,6 +764,14 @@ document.addEventListener('keydown', e => {
   if ((t instanceof HTMLInputElement && t.type !== 'range') || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
   if (!ui.help.hidden) { if (e.key === 'Escape' || e.key === '?') ui.help.hidden = true; e.preventDefault(); return; }
   if (!ui.results.hidden) { if (e.key === 'Escape') ui.results.hidden = true; return; }
+  if (!reader.el.hidden) {
+    if (e.key === 'Escape') closeReader();
+    else if (e.key === 'ArrowLeft') turnReader(-1);
+    else if (e.key === 'ArrowRight') turnReader(1);
+    else return;
+    e.preventDefault();
+    return;
+  }
   if (e.key === '?') { ui.help.hidden = false; e.preventDefault(); return; }
   if (ui.grid.hidden) return;
   // Keep keys from also "clicking" whichever button has focus.
