@@ -28,6 +28,7 @@ const ui = {
   help: $('help'), helpButton: $('help-button'), embedMode: $('embed-mode'), clipDevice: $('clip-device'), popWeight: $('pop-weight'), kernel: $('kernel'),
   notice: $('notice'),
 };
+$('app-version').textContent = 'v' + (window.GPPL_VERSION || '0.0.0');
 
 /** id → {id, title, pageUrl, thumbnail, numPages, numFavorites, pop?, pages?} */
 const videos = new Map();

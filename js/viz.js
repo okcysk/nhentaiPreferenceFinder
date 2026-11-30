@@ -15,6 +15,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('canvas'), ctx = canvas.getContext('2d');
 const ui = { proj: $('proj'), color: $('color'), size: $('size'), fit: $('fit'), status: $('status'), meter: $('meter-fill'), legend: $('legend'), tip: $('tip'), panel: $('panel'),
   tagEdit: $('tag-edit'), textQuery: $('text-query'), tagEditor: $('tag-editor'), tagRows: $('tag-rows'), tagLabels: $('tag-labels') };
+$('app-version').textContent = window.GPPL_VERSION || '0.0.0';
 
 let items = [];        // [{id, video, vec, pca48, x, y, img, mu, sigma, shown}]
 let view = { scale: 1, tx: 0, ty: 0 };
