@@ -60,7 +60,7 @@ const newSession = () => ({ pairs: [], shown: [], broken: [], excluded: [], curr
 let session = newSession();
 let order = [];         // ids in the order the user clicked (best first)
 let skipped = new Set(); // galleries on screen the user chose not to rate this round (Q / 評価しない)
-let activeIndex = 0;    // focused cell: page-turn shortcuts act on it (W/A/S/D, Tab, or click)
+let activeIndex = 0;    // focused cell: page-turn shortcuts act on it (A/D, Tab, or click)
 const pagePos = new Map();   // gallery id → current page index in the viewer (kept across rounds)
 
 /** A notice that stays until closed (the status line is overwritten by progress updates). */
@@ -684,8 +684,8 @@ ui.reset.addEventListener('click', async () => {
   updateHeader();
 });
 
-// Page-turn keys: Z/X or ←/→ on the focused cell, Shift for all four.
-const PAGE_KEYS = { z: -1, arrowleft: -1, x: 1, arrowright: 1 };
+// Page-turn keys: Z/X, W/S or ←/→ on the focused cell, Shift for all four.
+const PAGE_KEYS = { z: -1, w: -1, arrowleft: -1, x: 1, s: 1, arrowright: 1 };
 
 document.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -708,20 +708,18 @@ document.addEventListener('keydown', e => {
   }
   const digit = /^Digit([1-4])$/.exec(e.code)?.[1];
   if (digit && session.current[digit - 1]) { toggleRank(session.current[digit - 1]); e.preventDefault(); return; }
-  if (['w', 'a', 's', 'd'].includes(key)) { moveFocus(key); e.preventDefault(); return; }
+  if (['a', 'd'].includes(key)) { moveFocus(key); e.preventDefault(); return; }
   if (key === 'q') { const id = session.current[activeIndex]; if (id) toggleExclude(id); e.preventDefault(); return; }
   if (e.key === 'Enter') { submit(); e.preventDefault(); return; }
   if (e.key === 'Backspace') { ui.undo.click(); e.preventDefault(); return; }
 });
 
-/** Move focus in the 2×2 grid: W/A/S/D by direction, Tab / Shift+Tab cyclically. */
+/** Move focus in the 1×4 grid: A/D by direction, Tab / Shift+Tab cyclically. */
 function moveFocus(key, reverse = false) {
-  const n = ui.grid.children.length, cols = 2;
-  const row = Math.floor(activeIndex / cols), col = activeIndex % cols;
+  const n = ui.grid.children.length, cols = 4;
+  const col = activeIndex % cols;
   let next = activeIndex;
   if (key === 'tab') next = (activeIndex + (reverse ? -1 : 1) + n) % n;
-  else if (key === 'w' && row > 0) next -= cols;
-  else if (key === 's' && activeIndex + cols < n) next += cols;
   else if (key === 'a' && col > 0) next -= 1;
   else if (key === 'd' && col < cols - 1 && activeIndex + 1 < n) next += 1;
   setActive(next);
