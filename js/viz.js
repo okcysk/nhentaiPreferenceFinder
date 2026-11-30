@@ -620,7 +620,7 @@ canvas.addEventListener('wheel', e => {
 
 // ---------- fullscreen reader: 2 pages per spread (RTL manga: right = earlier page) ----------
 // Reaching the last page continues to the next-nearest manga (selected.nn order).
-const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), close: $('reader-close'), video: null, queue: [], qi: 0 };
+const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), bookPrev: $('reader-book-prev'), bookNext: $('reader-book-next'), close: $('reader-close'), video: null, queue: [], qi: 0 };
 let readerPos = 0;
 
 async function showReaderItem(it, pos) {
@@ -671,6 +671,8 @@ function renderReader() {
   reader.num.textContent = `${readerPos + 1}–${Math.min(hasLeft ? readerPos + 2 : readerPos + 1, n)} / ${n}`;
   reader.prev.disabled = readerPos === 0 && reader.qi === 0;
   reader.next.disabled = readerPos + 2 > n - 1 && reader.qi + 1 >= reader.queue.length;
+  reader.bookPrev.disabled = reader.qi === 0;
+  reader.bookNext.disabled = reader.qi + 1 >= reader.queue.length;
   // Preload the next two spreads and the previous spread.
   for (const d of [-2, -1, 2, 3, 4, 5]) {
     const q = pages[readerPos + d];
@@ -695,13 +697,16 @@ function closeReader() { reader.el.hidden = true; reader.video = null; reader.qu
 
 reader.prev.addEventListener('click', () => turnReader(-1));
 reader.next.addEventListener('click', () => turnReader(1));
+reader.bookPrev.addEventListener('click', () => stepReaderQueue(-1));
+reader.bookNext.addEventListener('click', () => stepReaderQueue(1));
 reader.close.addEventListener('click', closeReader);
 
 addEventListener('keydown', e => {
   if (!reader.el.hidden) {
+    // RTL manga: "next" moves leftward, so ArrowLeft advances.
     if (e.key === 'Escape') closeReader();
-    else if (e.key === 'ArrowLeft') turnReader(-1);
-    else if (e.key === 'ArrowRight') turnReader(1);
+    else if (e.key === 'ArrowLeft') turnReader(1);
+    else if (e.key === 'ArrowRight') turnReader(-1);
     else return;
     e.preventDefault();
     return;

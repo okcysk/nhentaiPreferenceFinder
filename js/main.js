@@ -766,9 +766,10 @@ document.addEventListener('keydown', e => {
   if (!ui.help.hidden) { if (e.key === 'Escape' || e.key === '?') ui.help.hidden = true; e.preventDefault(); return; }
   if (!ui.results.hidden) { if (e.key === 'Escape') ui.results.hidden = true; return; }
   if (!reader.el.hidden) {
+    // RTL manga: "next" moves leftward, so ArrowLeft advances.
     if (e.key === 'Escape') closeReader();
-    else if (e.key === 'ArrowLeft') turnReader(-1);
-    else if (e.key === 'ArrowRight') turnReader(1);
+    else if (e.key === 'ArrowLeft') turnReader(1);
+    else if (e.key === 'ArrowRight') turnReader(-1);
     else return;
     e.preventDefault();
     return;
