@@ -217,13 +217,13 @@ function drawTagLabels(mode, size) {
   ctx.textBaseline = 'middle';
   for (const l of labels.filter(l => l.idx >= 0).sort((a, b) => a.active - b.active)) {
     const [sx, sy0] = toScreen(items[l.idx]);
-    let sy = sy0 - size * 0.33 - 14;
+    let sy = sy0 - size * 0.7 - 14;
     const tw = ctx.measureText(l.text).width + 14;
     while (placed.some(q => Math.abs(q.x - sx) < (q.w + tw) / 2 && Math.abs(q.y - sy) < 20)) sy -= 22;   // stack instead of overlapping
     placed.push({ x: sx, y: sy, w: tw });
     labelHits.push({ key: l.key, x0: sx - tw / 2, y0: sy - 10, x1: sx + tw / 2, y1: sy + 10 });
     ctx.strokeStyle = l.active ? '#c4f26a' : '#ffffff99'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(sx, sy + 10); ctx.lineTo(sx, sy0 - size * 0.33 - 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx, sy + 10); ctx.lineTo(sx, sy0 - size * 0.7 - 2); ctx.stroke();
     ctx.fillStyle = l.active ? '#c4f26a' : '#111319e6';
     ctx.beginPath(); ctx.roundRect(sx - tw / 2, sy - 10, tw, 20, 10); ctx.fill();
     ctx.stroke();
@@ -411,7 +411,7 @@ function draw() {
   for (const it of order) {
     const [sx, sy] = toScreen(it);
     if (sx < -size || sy < -size || sx > w + size || sy > h + size) continue;
-    const bw = size, bh = size * 0.66;
+    const bw = size, bh = size * 1.4;   // portrait box matching nhentai covers (~5:7)
     const score = scoreOf(it, mode);
     const dimByScore = score !== null && score < scoreThreshold(mode) && it !== selected?.it;
     ctx.globalAlpha = (neighbours && !neighbours.has(it.id) && it !== selected?.it) ? 0.25 : dimByScore ? 0.3 : 1;
@@ -421,14 +421,19 @@ function draw() {
     if (mode === 'shown') border = it.shown ? '#c4f26a' : '#2a2c33';
     ctx.fillStyle = border;
     ctx.fillRect(sx - bw / 2 - 2, sy - bh / 2 - 2, bw + 4, bh + 4);
-    if (it.img?.complete && it.img.naturalWidth) ctx.drawImage(it.img, sx - bw / 2, sy - bh / 2, bw, bh);
+    if (it.img?.complete && it.img.naturalWidth) {
+      // contain: scale the whole cover into the box (covers are portrait; never crop)
+      const s = Math.min(bw / it.img.naturalWidth, bh / it.img.naturalHeight);
+      const dw = it.img.naturalWidth * s, dh = it.img.naturalHeight * s;
+      ctx.drawImage(it.img, sx - dw / 2, sy - dh / 2, dw, dh);
+    }
     else { ctx.fillStyle = '#1a1d24'; ctx.fillRect(sx - bw / 2, sy - bh / 2, bw, bh); }
   }
   ctx.globalAlpha = 1;
   for (const it of [selected?.it, hover].filter(Boolean)) {
     const [sx, sy] = toScreen(it);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.strokeRect(sx - size / 2 - 3, sy - size * 0.33 - 3, size + 6, size * 0.66 + 6);
+    ctx.strokeRect(sx - size / 2 - 3, sy - size * 0.7 - 3, size + 6, size * 1.4 + 6);
   }
   drawTagLabels(mode, size);
   drawLegend(mode);
@@ -463,7 +468,7 @@ function pick(mx, my) {
   let best = null, bestD = Infinity;
   for (const it of items) {
     const [sx, sy] = toScreen(it);
-    if (Math.abs(mx - sx) <= size / 2 && Math.abs(my - sy) <= size * 0.33) {
+    if (Math.abs(mx - sx) <= size / 2 && Math.abs(my - sy) <= size * 0.7) {
       const d = (mx - sx) ** 2 + (my - sy) ** 2;
       if (d < bestD) { bestD = d; best = it; }
     }

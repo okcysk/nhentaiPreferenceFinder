@@ -12,19 +12,19 @@
 .legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .tip{position:absolute;z-index:5;pointer-events:none;width:220px;padding:8px;border-radius:10px;background:#14161cf2;border:1px solid var(--line);box-shadow:0 8px 24px #000a}
 .tip[hidden]{display:none}
-.tip img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;background:#000}
+.tip img{width:100%;aspect-ratio:5/7;object-fit:contain;border-radius:6px;background:#000}
 .tip-t{margin-top:6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tip-s{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .panel{position:absolute;top:76px;right:0;bottom:0;width:340px;overflow:auto;padding:14px;background:#111319;border-left:1px solid var(--line)}
 .panel .placeholder{color:var(--muted);font-size:13px}
 .panel h3{margin:0 0 8px;font-size:14px}
-.panel .sel img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:#000}
+.panel .sel img{width:100%;aspect-ratio:5/7;object-fit:contain;border-radius:8px;background:#000}
 .panel .sel .t{margin:6px 0 2px;font-size:13px}
 .panel .sel .s{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .panel .sel a{color:var(--accent);font-size:12px;text-decoration:none}
 .nn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .nn button{display:block;padding:0;border:1px solid var(--line);border-radius:8px;background:#1a1d24;overflow:hidden;text-align:left}
-.nn img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#000}
+.nn img{display:block;width:100%;aspect-ratio:5/7;object-fit:contain;background:#000}
 .nn span{display:flex;justify-content:space-between;gap:4px;padding:4px 6px;font:600 11px system-ui,sans-serif;color:var(--muted)}
 .nn span b{color:var(--accent);font-variant-numeric:tabular-nums}
 .hist{margin-top:14px}
@@ -36,7 +36,7 @@
 .panel-head .deselect{padding:4px 10px;font-size:12px}
 .pages{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
 .pages figure{position:relative;margin:0}
-.pages img{display:block;width:100%;aspect-ratio:200/278;object-fit:cover;border-radius:6px;background:#000}
+.pages img{display:block;width:100%;aspect-ratio:200/278;object-fit:contain;border-radius:6px;background:#000}
 .pages figcaption{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:#000b;color:#ddd;font:600 10px system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .frames-note{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
 /* zero-shot tags & text search */
