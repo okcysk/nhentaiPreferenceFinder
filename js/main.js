@@ -533,8 +533,9 @@ async function turnPage(id, delta, all = false) {
 }
 
 // ---------- fullscreen reader: 2 pages per spread (RTL manga: right = earlier page) ----------
-const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), prev: $('reader-prev'), next: $('reader-next'), close: $('reader-close'), id: null };
+const reader = { el: $('reader'), left: $('reader-left'), right: $('reader-right'), title: $('reader-title'), num: $('reader-num'), quality: $('reader-quality'), prev: $('reader-prev'), next: $('reader-next'), pagePrev: $('reader-page-prev'), pageNext: $('reader-page-next'), close: $('reader-close'), id: null };
 let readerPos = 0;
+const readerImg = p => reader.quality.value === 'full' || !p.thumbnail ? imageUrl(p.path) : thumbUrl(p.thumbnail);
 
 async function openReader(id) {
   const v = videos.get(id);
@@ -561,17 +562,19 @@ function renderReader() {
   // Right page is the earlier one (manga reads right-to-left); the left page may not exist.
   const hasLeft = readerPos + 1 < n;
   reader.right.hidden = false;
-  reader.right.src = imageUrl(pages[readerPos].path);
-  if (hasLeft) { reader.left.hidden = false; reader.left.src = imageUrl(pages[readerPos + 1].path); }
+  reader.right.src = readerImg(pages[readerPos]);
+  if (hasLeft) { reader.left.hidden = false; reader.left.src = readerImg(pages[readerPos + 1]); }
   else reader.left.hidden = true;
   const last = hasLeft ? readerPos + 2 : readerPos + 1;
   reader.num.textContent = `${readerPos + 1}–${Math.min(last, n)} / ${n}`;
   reader.prev.disabled = readerPos === 0;
   reader.next.disabled = !hasLeft;
-  // Preload the next two spreads and the previous spread.
+  reader.pagePrev.disabled = readerPos === 0;
+  reader.pageNext.disabled = readerPos >= n - 1;
+  // Preload the next two spreads and the previous spread (same quality as on screen).
   for (const d of [-2, -1, 2, 3, 4, 5]) {
     const q = pages[readerPos + d];
-    if (q) { const pre = new Image(); pre.src = imageUrl(q.path); }
+    if (q) { const pre = new Image(); pre.src = readerImg(q); }
   }
 }
 
@@ -594,8 +597,25 @@ function closeReader() {
   reader.id = null;
 }
 
+/** Step exactly one page — realigns the spread when it is off by one. */
+function turnSingle(delta) {
+  const v = videos.get(reader.id);
+  if (!v?.pages?.length) return;
+  const n = v.pages.length;
+  const next = Math.max(0, Math.min(n - 1, readerPos + delta));
+  if (next === readerPos) return;
+  readerPos = next;
+  pagePos.set(reader.id, readerPos);
+  renderReader();
+  const cell = ui.grid.querySelector(`.cell[data-id="${reader.id}"]`);
+  if (cell) renderPage(cell, v);
+}
+
 reader.prev.addEventListener('click', () => turnReader(-1));
 reader.next.addEventListener('click', () => turnReader(1));
+reader.pagePrev.addEventListener('click', () => turnSingle(-1));
+reader.pageNext.addEventListener('click', () => turnSingle(1));
+reader.quality.addEventListener('change', renderReader);
 reader.close.addEventListener('click', closeReader);
 
 /** Drop a broken gallery from the pool and fill its slot with the next-best candidate. */
@@ -770,6 +790,8 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeReader();
     else if (e.key === 'ArrowLeft') turnReader(1);
     else if (e.key === 'ArrowRight') turnReader(-1);
+    else if (e.key === '.') turnSingle(1);
+    else if (e.key === ',') turnSingle(-1);
     else return;
     e.preventDefault();
     return;

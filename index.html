@@ -105,7 +105,7 @@
         <dt><kbd>Z</kbd> / <kbd>X</kbd></dt><dd>前のページ / 次のページ</dd>
         <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>前のページ / 次のページ</dd>
         <dt>セル下部の ‹ ›</dt><dd>クリックでもページを送れます</dd>
-        <dt>セルの「読書」</dt><dd>全画面で2ページずつ読む（<kbd>←</kbd> で次、<kbd>→</kbd> で前、<kbd>Esc</kbd> で閉じる）</dd>
+        <dt>セルの「読書」</dt><dd>全画面で2ページずつ読む（<kbd>←</kbd> で次、<kbd>→</kbd> で前、<kbd>,</kbd>/<kbd>.</kbd> で1ページ単位、<kbd>Esc</kbd> で閉じる）</dd>
       </dl>
     </div>
   </div>
@@ -119,10 +119,16 @@
   <div class="reader-bar">
     <span class="reader-btns">
       <button id="reader-next" type="button">‹ 次のページ</button>
+      <button id="reader-page-next" type="button" title="1ページだけ進む（見開きをずらす時）">‹ 1頁</button>
     </span>
     <span id="reader-title"></span>
     <span id="reader-num"></span>
+    <select id="reader-quality" title="表示品質">
+      <option value="thumb" selected>サムネ</option>
+      <option value="full">フル</option>
+    </select>
     <span class="reader-btns">
+      <button id="reader-page-prev" type="button" title="1ページだけ戻る（見開きをずらす時）">1頁 ›</button>
       <button id="reader-prev" type="button">前のページ ›</button>
       <button id="reader-close" type="button">閉じる (Esc)</button>
     </span>
