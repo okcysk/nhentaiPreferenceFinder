@@ -87,10 +87,11 @@ jobs:
         run: |
           # only after an Embed run that wrote its status (otherwise keep what is published)
           test -f nhentai.json && test -f nhentai-status.json || exit 0
+          gzip -kf nhentai.json   # the site prefers this smaller file (precomputed.js)
           git init -q -b nhentai-data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add nhentai.json nhentai-status.json
+          git add nhentai.json nhentai.json.gz nhentai-status.json
           git commit -q -m "nhentai CLIP embeddings $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" nhentai-data
           cat nhentai-status.json
