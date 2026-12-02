@@ -23,6 +23,10 @@ let hover = null, selected = null, tsneRun = 0;
 const placeholderHTML = ui.panel.innerHTML;   // restored when the selection is cleared
 let muMax = 1;
 let popInfo = null;     // {auc, shrink, known} from popularity.js, null without ranking data
+// With the batch's layout (GitHub Actions, per embedding mode): the map only displays it —
+// positions and popularity come from the file; the browser computes only μ, tags and text search.
+let displayLayout = null;   // { L: layout[mode], hidden: local videos not in it }
+const byteArray = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 // Zero-shot tags / text search (CLIP text tower, loaded on first use)
 let tags = DEFAULT_TAGS.map(({ name, pos, neg }) => ({ name, pos, neg }));
 let tagScores = [];        // per tag: Float32Array aligned with items (probability 0–1)
@@ -87,7 +91,27 @@ async function load() {
     const q = item[preModeIdx];
     if (q && !broken.has(id) && videos.has(id) && !embs.has(id)) embs.set(id, dequantize(q[0], q[1]));
   }
-  const embRows = [...embs.entries()].map(([id, vec]) => ({ id, vec }));
+  let embRows = [...embs.entries()].map(([id, vec]) => ({ id, vec }));
+
+  // The batch's layout (per mode): show exactly its galleries — positions come from the file.
+  displayLayout = null;
+  const L = pre?.layout?.[mode];
+  if (L?.ids?.length) {
+    const rows = [];
+    L.ids.forEach((id, k) => {
+      if (broken.has(id)) return;
+      const item = preItems[id];
+      const q = item?.[preModeIdx];
+      const vec = embs.get(id) ?? (q && dequantize(q[0], q[1]));
+      const video = videos.get(id) ?? (preMeta[id] && { id, ...preMeta[id] });
+      if (!vec || !video) return;
+      videos.set(id, video);
+      rows.push({ id, vec, k });
+    });
+    const inLayout = new Set(L.ids);
+    displayLayout = { L, hidden: embRows.filter(e => !inLayout.has(e.id)).length };
+    embRows = rows;
+  }
 
   document.querySelector('.brand small').textContent = `CLIP 512D (${MODE_LABEL[mode]} · ${gpu ? 'WebGPU' : 'WASM'}) → PCA 48D → 2D`;
   if (embRows.length < 3) { setStatus('埋め込み済みの漫画がまだありません（3冊以上必要）'); return; }
@@ -101,14 +125,21 @@ async function load() {
   const kernel = ['rbf', 'linear', 'quad'].includes(settings?.kernel) ? settings.kernel : 'rbf';
   if (pairs.length) ({ mu, sigma } = computeRound({ embeddings: pool, pairs, shown, beta: 0, popularity, popWeight, kernel }));
 
-  const pca48 = pcaProject(embRows.map(e => e.vec), 48);
-  const pop = popularityScores(embRows.map(e => e.id), new Map(embRows.map((e, i) => [e.id, pca48[i]])), popularity);
+  const pca48 = displayLayout ? null : pcaProject(embRows.map(e => e.vec), 48);
+  let pop;
+  const PL = displayLayout?.L?.pop;
+  if (PL?.p) {
+    const pb = byteArray(PL.p);
+    pop = { score: new Map(embRows.map(e => [e.id, pb[e.k] / 255])), auc: PL.auc, shrink: PL.shrink, known: PL.known };
+  } else {
+    pop = popularityScores(embRows.map(e => e.id), new Map(embRows.map((e, i) => [e.id, pca48[i]])), popularity);
+  }
   popInfo = pop && { auc: pop.auc, shrink: pop.shrink, known: pop.known };
   items = embRows.map((e, i) => {
     const img = new Image();
     img.src = videos.get(e.id)?.thumbnail || '';
     img.onload = draw;
-    return { id: e.id, video: videos.get(e.id), vec: e.vec, pca48: pca48[i], x: 0, y: 0, img, mu: mu?.get(e.id) ?? null, sigma: sigma?.get(e.id) ?? null, shown: shown.has(e.id),
+    return { id: e.id, video: videos.get(e.id), vec: e.vec, pca48: pca48?.[i] ?? null, k: e.k ?? null, x: 0, y: 0, img, mu: mu?.get(e.id) ?? null, sigma: sigma?.get(e.id) ?? null, shown: shown.has(e.id),
       popScore: pop?.score.get(e.id) ?? null };
   });
   items.forEach((it, i) => { it.idx = i; });
@@ -357,6 +388,15 @@ ui.textQuery.addEventListener('search', () => { if (!ui.textQuery.value) runSear
 // ---------- layout ----------
 function layout() {
   const run = ++tsneRun;
+  if (displayLayout) {
+    const pcaView = ui.proj.value === 'pca';
+    const xy = pcaView ? displayLayout.L.pca : displayLayout.L.tsne;
+    items.forEach(it => { it.x = xy[2 * it.k]; it.y = xy[2 * it.k + 1]; });
+    fitView(); draw();
+    setStatus(`${items.length} 冊 · GitHub Actions で計算した${pcaView ? 'PCA（第1・第2主成分）' : 't-SNE'}配置を表示${displayLayout.hidden ? `（事前計算に無い ${displayLayout.hidden} 冊は表示しません）` : ''}`, 1);
+    window.__vizDone = true;
+    return;
+  }
   if (ui.proj.value === 'pca') {
     const p2 = pcaProject(items.map(it => it.pca48), 2);
     items.forEach((it, i) => { it.x = p2[i][0]; it.y = p2[i][1] ?? 0; });

@@ -75,6 +75,12 @@ jobs:
         working-directory: tools/nhentai-batch
         run: node embed.mjs
 
+      - name: Layout
+        working-directory: tools/nhentai-batch
+        env:
+          MAX_LAYOUT: "1000"
+        run: node layout.mjs
+
       - name: Publish to nhentai-data
         if: always()
         working-directory: data

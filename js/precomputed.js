@@ -6,6 +6,7 @@
 //   meta:  { [id]: {title, pageUrl, thumbnail, numPages, numFavorites} }
 //   ranking: { fetchedAt, "today": [ids], "week": [...], "month": [...], "all": [...] }
 //   clipText: { [caption]: [scale, b64] }   default tag captions, so the map need not load the text model
+//   layout: { [mode]: { ids, tsne, pca, pop, perplexity, iters, at } }   per-mode 2-D coords + popularity
 // The vectors are CLIP q8 (transformers.js 3.5.1), matching the browser's WASM backend; the WebGPU
 // (fp32) backend computes its own vectors.
 export const NHENTAI_DATA_URL = new URLSearchParams(location.search).get('nhentaiData')   // ?nhentaiData=… for testing
