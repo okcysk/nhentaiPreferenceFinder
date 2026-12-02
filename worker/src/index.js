@@ -4,6 +4,7 @@
 //
 //   GET /search?q=&page=&sort=    → { items, page, sort, numPages, total, auth }
 //   GET /gallery/{id}             → { gallery, auth }
+//   GET /favorites                → { items, auth }   (requires NHENTAI_API_KEY; the key owner's favorites)
 //   GET /image?src=               → proxied image (Access-Control-Allow-Origin: *)
 //
 // Optional secret: NHENTAI_API_KEY (wrangler secret put NHENTAI_API_KEY) raises the API rate limits
@@ -96,6 +97,29 @@ async function handleGallery(id, env) {
   return json({ gallery: normalizeGallery(data), auth: env.NHENTAI_API_KEY ? 'key' : 'anon' });
 }
 
+// The API key is user-scoped, so /favorites returns that account's favorites (needs the key).
+async function handleFavorites(env) {
+  if (!env.NHENTAI_API_KEY) return json({ error: 'favorites require an API key' }, 401);
+  const items = [];
+  for (let page = 1; page <= 10; page++) {
+    const data = await upstream(`/favorites?per_page=100&page=${page}`, env);
+    for (const g of data.result || []) {
+      if (g.blacklisted || !g.thumbnail) continue;
+      items.push({
+        id: g.id,
+        title: g.japanese_title || g.english_title || `#${g.id}`,
+        pageUrl: `https://nhentai.net/g/${g.id}/`,
+        thumbnail: g.thumbnail,
+        numPages: g.num_pages,
+        numFavorites: g.num_favorites,
+      });
+    }
+    if (page >= (data.num_pages || 1)) break;
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  return json({ items, auth: 'key' });
+}
+
 // Only nhentai image CDNs may be proxied (prevents the Worker becoming an open proxy).
 const IMAGE_HOST = /^(t|i)(\d)?\.nhentai\.net$/;
 
@@ -127,6 +151,7 @@ export default {
       if (url.pathname === '/search') return await handleSearch(url, env);
       const m = url.pathname.match(/^\/gallery\/(\d+)\/?$/);
       if (m) return await handleGallery(m[1], env);
+      if (url.pathname === '/favorites') return await handleFavorites(env);
       if (url.pathname === '/image') return await handleImage(url);
       return json({ error: 'not found' }, 404);
     } catch (error) {

@@ -9,12 +9,15 @@ on:
     - cron: "0 18 * * *"          # daily, 03:00 JST
   workflow_dispatch:
     inputs:
-      new_pages:
-        description: "new-arrival search pages to read"
-        default: "8"
+      pop_pages:
+        description: "pages per popular sort to read (25 books/page)"
+        default: "10"
       max_new:
         description: "max galleries this run"
         default: "800"
+      taste_drop:
+        description: "fraction of lowest taste-similarity items to prune (0 disables)"
+        default: "0.3"
   push:
     branches: [main]
     paths:
@@ -36,8 +39,9 @@ jobs:
       OUT_DIR: ${{ github.workspace }}/data
       HF_CACHE_DIR: ${{ github.workspace }}/.hf-cache
       API_BASE: ${{ vars.NHENTAI_API_BASE }}
-      NEW_PAGES: ${{ github.event.inputs.new_pages || '8' }}
+      POP_PAGES: ${{ github.event.inputs.pop_pages || '10' }}
       MAX_NEW: ${{ github.event.inputs.max_new || '800' }}
+      TASTE_DROP: ${{ github.event.inputs.taste_drop || '0.3' }}
       TIME_BUDGET_MIN: "300"
       SEARCH_DELAY_MS: ${{ vars.NHENTAI_SEARCH_DELAY_MS || '6000' }}
       DETAIL_DELAY_MS: ${{ vars.NHENTAI_DETAIL_DELAY_MS || '3400' }}

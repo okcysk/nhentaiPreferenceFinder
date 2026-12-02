@@ -6,6 +6,9 @@
 //
 // nhentai is read through the app's Cloudflare Worker (API_BASE env or ../../config.js), which applies
 // the fixed filter (language:japanese, -yaoi, -"males only", -"sole male", -torture) and optionally an API key.
+// Candidates come from paginating the popular sorts (POP_PAGES each); the API key owner's /favorites
+// seed the corpus and act as the taste reference — after embedding, the bottom TASTE_DROP fraction by
+// max cosine similarity to any favorite is pruned from the saved JSON (MIN_TASTE_SIM is an absolute floor).
 // API calls are throttled (SEARCH_DELAY_MS / DETAIL_DELAY_MS) to stay under nhentai's rate limits.
 //
 // Output (OUT_DIR, default ./data):
@@ -25,8 +28,10 @@ const MODEL_ID = 'Xenova/clip-vit-base-patch32';
 const DTYPE = 'q8';
 const PAGE_SAMPLE = 8;
 const MAX_ITEMS = Number(process.env.MAX_ITEMS) || 4000;      // keep the newest this many
-const NEW_PAGES = Number(process.env.NEW_PAGES) || 8;         // new-arrival search pages to read
+const POP_PAGES = Number(process.env.POP_PAGES) || 10;        // pages per popular sort to read (25 books/page)
 const MAX_NEW = Number(process.env.MAX_NEW) || 800;           // at most this many galleries per run
+const TASTE_DROP = Number(process.env.TASTE_DROP ?? 0.3);     // drop the bottom this fraction by taste similarity
+const MIN_TASTE_SIM = process.env.MIN_TASTE_SIM ? Number(process.env.MIN_TASTE_SIM) : -Infinity;
 const BUDGET_MS = (Number(process.env.TIME_BUDGET_MIN) || 300) * 60e3;
 const SEARCH_DELAY = Number(process.env.SEARCH_DELAY_MS) || 6000;    // anon search limit is 10/min
 const DETAIL_DELAY = Number(process.env.DETAIL_DELAY_MS) || 3400;    // anon detail limit is 20/min
@@ -54,33 +59,36 @@ async function api(path) {
 
 const ranking = { fetchedAt: Date.now() };
 
-/** Ranking galleries first (what most people see), then the newest search pages. */
+/** Popularity first: paginate each popular sort so already-embedded books are skipped
+ *  and the corpus keeps growing down the rankings. */
 async function candidates() {
   const out = new Map();
   for (const { period, sort } of POP_PERIODS) {
     ranking[period] = [];
-    try {
-      const d = await api(`/search?q=&page=1&sort=${sort}`);
-      for (const v of d.items || []) {
-        if (v.blacklisted || !v.thumbnail) continue;
-        if (!ranking[period].includes(v.id)) ranking[period].push(v.id);
-        if (!out.has(v.id)) out.set(v.id, v);
-      }
-    } catch (error) { console.warn(`ranking ${period}: ${error.message}`); listErrors.push(`ranking ${period}: ${error.message}`); }
-    await sleep(SEARCH_DELAY);
-  }
-  for (let page = 1; page <= NEW_PAGES; page++) {
-    try {
-      const d = await api(`/search?q=&page=${page}&sort=date`);
-      for (const v of d.items || []) {
-        if (v.blacklisted || !v.thumbnail) continue;
-        if (!out.has(v.id)) out.set(v.id, v);
-      }
-      if (!(d.items || []).length) break;
-    } catch (error) { console.warn(`list page ${page}: ${error.message}`); listErrors.push(`list page ${page}: ${error.message}`); break; }
-    await sleep(SEARCH_DELAY);
+    for (let page = 1; page <= POP_PAGES; page++) {
+      try {
+        const d = await api(`/search?q=&page=${page}&sort=${sort}`);
+        const items = d.items || [];
+        for (const v of items) {
+          if (v.blacklisted || !v.thumbnail) continue;
+          if (page === 1 && !ranking[period].includes(v.id)) ranking[period].push(v.id);
+          if (!out.has(v.id)) out.set(v.id, v);
+        }
+        if (!items.length) break;
+      } catch (error) { console.warn(`ranking ${period} p${page}: ${error.message}`); listErrors.push(`ranking ${period} p${page}: ${error.message}`); break; }
+      await sleep(SEARCH_DELAY);
+    }
   }
   return [...out.values()];
+}
+
+/** The API key owner's favorites: the taste reference for pruning (needs the Worker's /favorites). */
+const favIds = new Set();
+async function favorites() {
+  try {
+    const d = await api('/favorites');
+    return (d.items || []).map(v => ({ ...v, blacklisted: false }));
+  } catch (error) { console.warn(`favorites: ${error.message}`); listErrors.push(`favorites: ${error.message}`); return []; }
 }
 
 // ---------- image fetching ----------
@@ -108,6 +116,43 @@ const mean = vectors => {
   for (const v of vectors) for (let i = 0; i < out.length; i++) out[i] += v[i];
   return normalize(out);
 };
+const decodeVec = ([scale, b64]) => {
+  const buf = Buffer.from(b64, 'base64');
+  return Float32Array.from(new Int8Array(buf.buffer, buf.byteOffset, buf.byteLength), x => x / scale);
+};
+const cosine = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return d; };
+
+/** Drop stored galleries far from the favorites' taste: an item survives if its best
+ *  cosine similarity to any favorite (same embedding mode) is not in the bottom TASTE_DROP
+ *  fraction and above MIN_TASTE_SIM. Favorites themselves are never dropped. */
+function pruneByTaste() {
+  const favs = [...favIds].filter(id => items[id]);
+  if (favs.length < 3 || !TASTE_DROP && MIN_TASTE_SIM === -Infinity) { status.pruned = 0; return; }
+  const modes = [2, 1, 3];                       // pages, cover, all — whichever each side has
+  const favVecs = Object.fromEntries(modes.map(m => [m, favs.map(id => items[id][m]).filter(Boolean).map(decodeVec)]));
+  const scored = [];
+  for (const [id, it] of Object.entries(items)) {
+    if (favIds.has(id)) continue;
+    let best = -Infinity;
+    for (const m of modes) {
+      const fv = favVecs[m], v = it[m];
+      if (!fv.length || !v) continue;
+      const vec = decodeVec(v);
+      for (const f of fv) { const d = cosine(vec, f); if (d > best) best = d; }
+    }
+    if (best > -Infinity) scored.push({ id, sim: best });
+  }
+  scored.sort((a, b) => a.sim - b.sim);
+  const dropCount = Math.floor(scored.length * TASTE_DROP);
+  let pruned = 0;
+  scored.forEach(({ id, sim }, rank) => {
+    if (rank < dropCount || sim < MIN_TASTE_SIM) { delete items[id]; delete meta[id]; pruned++; }
+  });
+  status.pruned = pruned;
+  status.tasteFavorites = favs.length;
+  status.tasteScored = scored.length;
+  status.tasteMinSim = scored.length ? +scored[0].sim.toFixed(4) : null;
+}
 
 // ---------- main ----------
 await mkdir(OUT, { recursive: true });
@@ -129,8 +174,11 @@ async function save(final = false) {
     elapsedMin: +((Date.now() - started) / 60e3).toFixed(1), updatedAt: out.updatedAt }, null, 1));
 }
 
-const list = await candidates();
+const favList = await favorites();
+for (const v of favList) favIds.add(String(v.id));
+const list = [...favList, ...(await candidates())];
 status.candidates = list.length;
+status.favorites = favList.length;
 for (const v of list) meta[v.id] = { title: v.title, pageUrl: v.pageUrl, thumbnail: thumbUrl(v.thumbnail), numPages: v.numPages, numFavorites: v.numFavorites };
 status.listErrors = listErrors.slice(0, 6);
 
@@ -220,5 +268,6 @@ for (const text of captions) {
 }
 data.clipText = Object.fromEntries(captions.map(t => [t, clipText[t]]));
 
+pruneByTaste();
 await save(true);
 console.log(`done: galleries ${status.added}, cover ${status.cover}, pages ${status.pages}, all ${status.all}, failed ${status.failed}, stored ${Math.min(Object.keys(items).length, MAX_ITEMS)}`);
