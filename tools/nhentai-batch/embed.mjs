@@ -118,7 +118,7 @@ const mean = vectors => {
 };
 const decodeVec = ([scale, b64]) => {
   const buf = Buffer.from(b64, 'base64');
-  return Float32Array.from(new Int8Array(buf.buffer, buf.byteOffset, buf.byteLength), x => x / scale);
+  return Float32Array.from(new Int8Array(buf.buffer, buf.byteOffset, buf.byteLength), x => x * scale);
 };
 const cosine = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return d; };
 
