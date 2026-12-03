@@ -7,8 +7,9 @@
 // nhentai is read through the app's Cloudflare Worker (API_BASE env or ../../config.js), which applies
 // the fixed filter (language:japanese, -yaoi, -"males only", -"sole male", -torture) and optionally an API key.
 // Candidates come from paginating the popular sorts (POP_PAGES each); the API key owner's /favorites
-// seed the corpus and act as the taste reference — after embedding, the bottom TASTE_DROP fraction by
-// max cosine similarity to any favorite is pruned from the saved JSON (MIN_TASTE_SIM is an absolute floor).
+// seed the corpus and act as the taste reference — after embedding, stored items outside the popular
+// window + favorites are purged, then the bottom TASTE_DROP fraction by max cosine similarity to any
+// favorite is pruned from the saved JSON (MIN_TASTE_SIM is an absolute floor).
 // API calls are throttled (SEARCH_DELAY_MS / DETAIL_DELAY_MS) to stay under nhentai's rate limits.
 //
 // Output (OUT_DIR, default ./data):
@@ -28,7 +29,7 @@ const MODEL_ID = 'Xenova/clip-vit-base-patch32';
 const DTYPE = 'q8';
 const PAGE_SAMPLE = 8;
 const MAX_ITEMS = Number(process.env.MAX_ITEMS) || 4000;      // keep the newest this many
-const POP_PAGES = Number(process.env.POP_PAGES) || 10;        // pages per popular sort to read (25 books/page)
+const POP_PAGES = Number(process.env.POP_PAGES) || 40;        // pages per popular sort to read (25 books/page)
 const MAX_NEW = Number(process.env.MAX_NEW) || 800;           // at most this many galleries per run
 const TASTE_DROP = Number(process.env.TASTE_DROP ?? 0.3);     // drop the bottom this fraction by taste similarity
 const MIN_TASTE_SIM = process.env.MIN_TASTE_SIM ? Number(process.env.MIN_TASTE_SIM) : -Infinity;
@@ -154,6 +155,19 @@ function pruneByTaste() {
   status.tasteMinSim = scored.length ? +scored[0].sim.toFixed(4) : null;
 }
 
+/** The corpus is the popular-sort window plus favorites: stored items outside it
+ *  (e.g. leftovers from the old new-arrival crawl) are dropped. Skipped when the
+ *  candidate list looks broken so an API outage can't mass-delete the dataset. */
+function purgeStale() {
+  if (list.length < 200) { status.purgedStale = 0; return; }
+  const keep = new Set(list.map(v => String(v.id)));
+  let n = 0;
+  for (const id of Object.keys(items)) {
+    if (!keep.has(id) && !favIds.has(id)) { delete items[id]; delete meta[id]; n++; }
+  }
+  status.purgedStale = n;
+}
+
 // ---------- main ----------
 await mkdir(OUT, { recursive: true });
 let data = { items: {} };
@@ -268,6 +282,7 @@ for (const text of captions) {
 }
 data.clipText = Object.fromEntries(captions.map(t => [t, clipText[t]]));
 
+purgeStale();
 pruneByTaste();
 await save(true);
 console.log(`done: galleries ${status.added}, cover ${status.cover}, pages ${status.pages}, all ${status.all}, failed ${status.failed}, stored ${Math.min(Object.keys(items).length, MAX_ITEMS)}`);

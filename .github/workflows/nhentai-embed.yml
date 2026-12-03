@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       pop_pages:
-        description: "pages per popular sort to read (25 books/page)"
-        default: "10"
+        description: "pages per popular sort to read (25 books/page; corpus window)"
+        default: "40"
       max_new:
         description: "max galleries this run"
         default: "800"
@@ -39,7 +39,7 @@ jobs:
       OUT_DIR: ${{ github.workspace }}/data
       HF_CACHE_DIR: ${{ github.workspace }}/.hf-cache
       API_BASE: ${{ vars.NHENTAI_API_BASE }}
-      POP_PAGES: ${{ github.event.inputs.pop_pages || '10' }}
+      POP_PAGES: ${{ github.event.inputs.pop_pages || '40' }}
       MAX_NEW: ${{ github.event.inputs.max_new || '800' }}
       TASTE_DROP: ${{ github.event.inputs.taste_drop || '0.3' }}
       TIME_BUDGET_MIN: "300"
