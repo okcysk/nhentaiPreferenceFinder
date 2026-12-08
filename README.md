@@ -2,7 +2,7 @@
 
 nhentai.net 版 Preference Finder。4冊の漫画（doujinshi）に順位を付けるだけで、Pairwise GP 選好学習があなたの好みに合う作品を探します。`monsnodeGPPLWeb` の CLIP 埋め込み・GPPL・t-SNE マップを漫画向けに置き換えたものです。
 
-- 対象: `language:japanese` のギャラリーのみ。`yaoi` / `males only` / `sole male` / `torture` タグは常に除外。
+- 対象: `language:japanese` のギャラリーのみ。`yaoi` / `males only` / `sole male` / `torture` / `omorashi`（放尿）タグは常に除外。
 - 表示: 4候補をページ送りビューアで確認（`Z`/`X`・`←`/`→`、`Shift` で4冊まとめて）。
 - embedding モード（CLIP ViT-B/32・512次元）:
   - **表紙サムネ** — 表紙1枚。最速。

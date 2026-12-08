@@ -12,7 +12,7 @@
 
 const API = 'https://nhentai.net/api/v2';
 // Always applied: only Japanese galleries, excluding the male-only categories the user asked to skip.
-const BASE_QUERY = 'language:japanese -tag:yaoi -tag:"males only" -tag:"sole male" -tag:torture';
+const BASE_QUERY = 'language:japanese -tag:yaoi -tag:"males only" -tag:"sole male" -tag:torture -tag:omorashi';
 const SORTS = new Set(['date', 'popular', 'popular-today', 'popular-week', 'popular-month']);
 const UA = 'nhentaiGPPLWeb/1.0';
 
