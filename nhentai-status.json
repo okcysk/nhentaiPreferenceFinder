@@ -1,0 +1,42 @@
+{
+ "startedAt": "2027-01-01T23:26:17.572Z",
+ "api": "https://nhentai-gppl.spankbangquadplayer.workers.dev",
+ "candidates": 2018,
+ "todo": 618,
+ "added": 615,
+ "cover": 618,
+ "pages": 617,
+ "all": 615,
+ "failed": 3,
+ "errors": [
+  "508552: Conversion failed due to unsupported number of channels: 4",
+  "415187: Conversion failed due to unsupported number of channels: 4",
+  "546174: Input bit Array is empty"
+ ],
+ "favorites": 72,
+ "listErrors": [],
+ "purgedStale": 45,
+ "pruned": 577,
+ "tasteFavorites": 72,
+ "tasteScored": 1924,
+ "tasteMinSim": 0.8053,
+ "total": 1419,
+ "final": true,
+ "elapsedMin": 128.8,
+ "updatedAt": "2027-01-02T01:35:03.016Z",
+ "layout": {
+  "cover": {
+   "count": 1000,
+   "at": "2027-01-02T01:35:13.520Z"
+  },
+  "pages": {
+   "count": 1000,
+   "at": "2027-01-02T01:35:23.797Z"
+  },
+  "all": {
+   "count": 1000,
+   "at": "2027-01-02T01:35:33.778Z"
+  }
+ },
+ "layoutElapsedMin": 0.5
+}
